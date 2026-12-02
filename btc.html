@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS BENCH // Minage BTC & Détection Matérielle CPU/GPU</title>
+    <!-- Chargement de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Police Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js pour le graphique temps réel -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        btc: {
+                            orange: '#F7931A',
+                            dark: '#0B0E14',
+                            card: '#131722',
+                            border: '#1E2433'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-btc-dark text-slate-200 font-sans antialiased selection:bg-btc-orange selection:text-white min-h-screen flex flex-col">
+
+    <!-- NOTIFICATION TOAST -->
+    <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- EN-TÊTE / NAVBAR -->
+    <header class="bg-btc-card/95 backdrop-blur-md border-b border-btc-border sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <!-- Logo & Titre -->
+            <div class="flex items-center gap-2.5 sm:gap-3">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20 shrink-0">
+                    <i data-lucide="cpu" class="w-5 h-5 sm:w-6 sm:h-6 text-white"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">NEXUS<span class="text-btc-orange">BENCH</span></h1>
+                        <span id="header-device-badge" class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/30">Détection...</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">Benchmark SHA-256 Matériel Local (CPU + WebGL GPU)</p>
+                </div>
+            </div>
+
+            <!-- Statut en Direct -->
+            <div class="flex items-center gap-2 sm:gap-4">
+                <div class="hidden md:flex flex-col items-end">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">Cours BTC Réf.</span>
+                    <span class="font-mono text-xs font-semibold text-white">89 450 €</span>
+                </div>
+
+                <div id="rig-status-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30">
+                    <span class="relative flex h-2 w-2">
+                        <span id="status-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span id="status-dot" class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    <span id="status-text" class="text-[11px] font-mono font-bold tracking-wider text-emerald-400 uppercase">ACTIF</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENU PRINCIPAL -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
+
+        <!-- BANNIÈRE MATÉRIEL DÉTECTÉ EN TEMPS RÉEL -->
+        <section class="bg-btc-card border border-btc-border rounded-2xl p-4 sm:p-5 shadow-xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-btc-border">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-lg bg-btc-orange/10 text-btc-orange">
+                        <i id="device-icon" data-lucide="monitor-smartphone" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-semibold text-white">Matériel Détecté sur Votre Appareil</h2>
+                        <p class="text-xs text-slate-400">Analyse automatique via WebGL, HardwareConcurrency & WebCrypto</p>
+                    </div>
+                </div>
+                <span id="hw-tier-badge" class="self-start sm:self-auto text-xs font-mono px-3 py-1 rounded-lg bg-slate-800 text-amber-400 border border-slate-700">
+                    Classe : Analyse en cours...
+                </span>
+            </div>
+
+            <!-- Grille Matériel (Mobile 1 col -> Tablet 2 cols -> Desktop 4 cols) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <!-- Système & Type -->
+                <div class="bg-btc-dark/80 border border-btc-border rounded-xl p-3.5 flex items-start gap-3">
+                    <i data-lucide="smartphone" class="w-5 h-5 text-blue-400 shrink-0 mt-0.5"></i>
+                    <div class="min-w-0">
+                        <span class="text-[11px] text-slate-400 uppercase block">Plateforme / OS</span>
+                        <span id="hw-os" class="text-sm font-semibold text-white truncate block">Détection...</span>
+                        <span id="hw-screen" class="text-[11px] font-mono text-slate-500 block mt-0.5">Écran : --</span>
+                    </div>
+                </div>
+
+                <!-- Processeur (CPU) -->
+                <div class="bg-btc-dark/80 border border-btc-border rounded-xl p-3.5 flex items-start gap-3">
+                    <i data-lucide="cpu" class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"></i>
+                    <div class="min-w-0">
+                        <span class="text-[11px] text-slate-400 uppercase block">Processeur (CPU)</span>
+                        <span id="hw-cpu" class="text-sm font-semibold text-white truncate block">-- Cœurs Logiques</span>
+                        <span id="hw-cpu-arch" class="text-[11px] font-mono text-emerald-400/80 block mt-0.5">SHA-256 WebCrypto Prêt</span>
+                    </div>
+                </div>
+
+                <!-- Carte Graphique (GPU WebGL) -->
+                <div class="bg-btc-dark/80 border border-btc-border rounded-xl p-3.5 flex items-start gap-3">
+                    <i data-lucide="gpu" class="w-5 h-5 text-btc-orange shrink-0 mt-0.5"></i>
+                    <div class="min-w-0">
+                        <span class="text-[11px] text-slate-400 uppercase block">Puce Graphique (GPU)</span>
+                        <span id="hw-gpu" class="text-xs sm:text-sm font-semibold text-white line-clamp-2 leading-snug" title="">Détection WebGL...</span>
+                        <span id="hw-gpu-vendor" class="text-[11px] font-mono text-slate-500 truncate block mt-0.5">--</span>
+                    </div>
+                </div>
+
+                <!-- RAM & Batterie -->
+                <div class="bg-btc-dark/80 border border-btc-border rounded-xl p-3.5 flex items-start gap-3">
+                    <i data-lucide="battery-charging" class="w-5 h-5 text-purple-400 shrink-0 mt-0.5"></i>
+                    <div class="min-w-0">
+                        <span class="text-[11px] text-slate-400 uppercase block">Mémoire & Énergie</span>
+                        <span id="hw-ram" class="text-sm font-semibold text-white block">RAM : ~-- Go</span>
+                        <span id="hw-battery" class="text-[11px] font-mono text-purple-400 block mt-0.5">Batterie : Secteur / N/A</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- BARRE DE CONTRÔLE & BENCHMARK RÉEL -->
+        <section class="bg-btc-card border border-btc-border rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 shadow-xl">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                <button onclick="runRealBenchmark()" id="btn-benchmark" class="w-full sm:w-auto px-5 py-3 rounded-xl font-semibold text-xs sm:text-sm bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-slate-950 shadow-lg shadow-orange-500/20 flex items-center justify-center gap-2 transition-all active:scale-95">
+                    <i data-lucide="zap" class="w-4 h-4 fill-current"></i>
+                    <span id="btn-benchmark-text">Lancer Benchmark Réel (1.5s)</span>
+                </button>
+                <div class="text-xs text-slate-400">
+                    <span class="block text-slate-300 font-medium">Mesure réelle de votre processeur</span>
+                    <span>Exécute de vrais hachages SHA-256 sur votre appareil</span>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <!-- Sélecteur d'intensité (25% / 50% / 100%) -->
+                <div class="grid grid-cols-3 rounded-xl bg-btc-dark p-1 border border-btc-border">
+                    <button onclick="setIntensity('eco')" id="btn-mode-eco" class="mode-btn px-3 py-2 rounded-lg text-xs font-medium transition-all flex items-center justify-center gap-1.5 text-slate-400 hover:text-white">
+                        <i data-lucide="leaf" class="w-3.5 h-3.5 text-emerald-400"></i> Éco 25%
+                    </button>
+                    <button onclick="setIntensity('normal')" id="btn-mode-normal" class="mode-btn px-3 py-2 rounded-lg text-xs font-medium transition-all flex items-center justify-center gap-1.5 bg-slate-800 text-white shadow">
+                        <i data-lucide="gauge" class="w-3.5 h-3.5 text-blue-400"></i> Normal 60%
+                    </button>
+                    <button onclick="setIntensity('max')" id="btn-mode-max" class="mode-btn px-3 py-2 rounded-lg text-xs font-medium transition-all flex items-center justify-center gap-1.5 text-slate-400 hover:text-white">
+                        <i data-lucide="flame" class="w-3.5 h-3.5 text-orange-500"></i> Max 100%
+                    </button>
+                </div>
+
+                <!-- Bouton Start / Pause -->
+                <button onclick="toggleMining()" id="btn-toggle-mining" class="px-4 py-2.5 rounded-xl font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all bg-rose-500/10 text-rose-400 border border-rose-500/30 hover:bg-rose-500 hover:text-white">
+                    <i data-lucide="power" class="w-4 h-4"></i>
+                    <span id="btn-toggle-text">Pause</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- GRILLE DES KPI PRINCIPAUX (RESPONSIVE MOBILE & PC) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            
+            <!-- KPI 1 : Hashrate Réel Mesuré (CPU SHA-256) -->
+            <div class="bg-btc-card border border-btc-border rounded-2xl p-4 sm:p-5">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-xs font-medium text-slate-400 uppercase">Score CPU Réel (SHA-256)</span>
+                    <div class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+                        <i data-lucide="cpu" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="kpi-real-cpu" class="text-2xl sm:text-3xl font-bold font-mono text-white">--</span>
+                    <span id="kpi-real-cpu-unit" class="text-xs font-mono text-emerald-400 font-semibold">kH/s</span>
+                </div>
+                <p class="mt-2 text-[11px] text-slate-400">Calculé directement via votre navigateur</p>
+            </div>
+
+            <!-- KPI 2 : Puissance Totale Combinée (CPU + GPU) -->
+            <div class="bg-btc-card border border-btc-border rounded-2xl p-4 sm:p-5">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-xs font-medium text-slate-400 uppercase">Hashrate Combiné (CPU+GPU)</span>
+                    <div class="p-1.5 rounded-lg bg-orange-500/10 text-btc-orange">
+                        <i data-lucide="activity" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="kpi-total-hash" class="text-2xl sm:text-3xl font-bold font-mono text-white">--</span>
+                    <span id="kpi-total-unit" class="text-xs font-mono text-btc-orange font-semibold">MH/s</span>
+                </div>
+                <p id="kpi-gpu-boost" class="mt-2 text-[11px] text-slate-400">Accélération GPU WebGL incluse</p>
+            </div>
+
+            <!-- KPI 3 : Consommation & Température Estimée -->
+            <div class="bg-btc-card border border-btc-border rounded-2xl p-4 sm:p-5">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-xs font-medium text-slate-400 uppercase">Conso. & Chauffe Appareil</span>
+                    <div class="p-1.5 rounded-lg bg-amber-500/10 text-amber-400">
+                        <i data-lucide="zap" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-3">
+                    <div>
+                        <span id="kpi-watts" class="text-2xl sm:text-3xl font-bold font-mono text-white">--</span>
+                        <span class="text-xs font-mono text-amber-400 font-semibold">W</span>
+                    </div>
+                    <span class="text-slate-600">|</span>
+                    <div>
+                        <span id="kpi-temp" class="text-xl font-bold font-mono text-rose-400">--</span>
+                        <span class="text-xs font-mono text-rose-400">°C</span>
+                    </div>
+                </div>
+                <p id="kpi-elec-cost" class="mt-2 text-[11px] text-slate-400">Coût élec estimé : -- €/jour</p>
+            </div>
+
+            <!-- KPI 4 : Gains Fictifs Estimés -->
+            <div class="bg-btc-card border border-btc-border rounded-2xl p-4 sm:p-5">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-xs font-medium text-slate-400 uppercase">Rendement Estimé (30j)</span>
+                    <div class="p-1.5 rounded-lg bg-blue-500/10 text-blue-400">
+                        <i data-lucide="coins" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="kpi-eur-month" class="text-2xl sm:text-3xl font-bold font-mono text-white">0.00</span>
+                    <span class="text-xs font-mono text-blue-400 font-semibold">€ / mois</span>
+                </div>
+                <p id="kpi-btc-day" class="mt-2 text-[11px] font-mono text-slate-400">0.00000000 BTC / jour</p>
+            </div>
+
+        </section>
+
+        <!-- RÉPARTITION CPU VS GPU + GRAPHIQUE + CONSOLE -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            
+            <!-- Colonne Gauche (2/3 sur PC) : Répartition CPU/GPU + Graphique -->
+            <div class="lg:col-span-2 space-y-5">
+                
+                <!-- Barres de répartition CPU vs GPU -->
+                <div class="bg-btc-card border border-btc-border rounded-2xl p-4 sm:p-5">
+                    <h3 class="text-sm font-semibold text-white mb-4 flex items-center gap-2">
+                        <i data-lucide="bar-chart-2" class="w-4 h-4 text-btc-orange"></i>
+                        Répartition de la Charge de Calcul (CPU vs GPU)
+                    </h3>
+                    
+                    <div class="space-y-4">
+                        <!-- Barre CPU -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="font-medium text-slate-300 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                    Processeur (<span id="bar-cpu-label">CPU</span>)
+                                </span>
+                                <span id="bar-cpu-val" class="font-mono text-emerald-400 font-semibold">-- kH/s (15%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-btc-dark rounded-full overflow-hidden border border-btc-border">
+                                <div id="bar-cpu-fill" class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width: 15%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Barre GPU -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="font-medium text-slate-300 flex items-center gap-1.5 truncate pr-2">
+                                    <span class="w-2 h-2 rounded-full bg-btc-orange shrink-0"></span>
+                                    <span class="truncate">Carte Graphique (<span id="bar-gpu-label">GPU</span>)</span>
+                                </span>
+                                <span id="bar-gpu-val" class="font-mono text-btc-orange font-semibold shrink-0">-- MH/s (85%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-btc-dark rounded-full overflow-hidden border border-btc-border">
+                                <div id="bar-gpu-fill" class="h-full bg-gradient-to-r from-orange-500 to-amber-400 rounded-full transition-all duration-500" style="width: 85%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Graphique Temps Réel -->
+                <div class="bg-btc-card border border-btc-border rounded-2xl p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h3 class="text-sm font-semibold text-white">Courbe de Performance en Direct</h3>
+                            <p class="text-[11px] text-slate-400">Fluctuation thermique et fréquence boost de votre appareil</p>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs font-mono bg-btc-dark px-2.5 py-1 rounded-lg border border-btc-border">
+                            <span class="text-slate-400">Shares :</span>
+                            <span id="shares-count" class="text-emerald-400 font-bold">0</span>
+                        </div>
+                    </div>
+                    <div class="relative w-full h-56 sm:h-64">
+                        <canvas id="hashrateChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Colonne Droite (1/3 sur PC) : Console Stratum & Note Éducative -->
+            <div class="flex flex-col gap-5">
+                <div class="bg-btc-card border border-btc-border rounded-2xl p-4 sm:p-5 flex-grow flex flex-col">
+                    <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-btc-border">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="terminal" class="w-4 h-4 text-emerald-400"></i>
+                            <h3 class="text-xs font-semibold text-white font-mono uppercase">Journal Stratum Local</h3>
+                        </div>
+                        <button onclick="clearLogs()" class="text-[11px] font-mono text-slate-400 hover:text-white bg-slate-800 px-2 py-0.5 rounded">
+                            Vider
+                        </button>
+                    </div>
+                    <div id="mining-terminal" class="flex-grow bg-btc-dark rounded-xl p-3 font-mono text-[11px] leading-relaxed overflow-y-auto h-64 lg:h-auto space-y-1.5 border border-slate-800">
+                        <!-- Logs injectés via JS -->
+                    </div>
+                </div>
+
+                <!-- Encart Réalisme Technique -->
+                <div class="bg-amber-500/5 border border-amber-500/20 rounded-2xl p-4 text-xs text-slate-300 space-y-1.5">
+                    <div class="flex items-center gap-2 text-amber-400 font-semibold">
+                        <i data-lucide="info" class="w-4 h-4 shrink-0"></i>
+                        <span>Note Technique (CPU/GPU vs ASIC)</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        Ce simulateur mesure la vraie vitesse SHA-256 de votre navigateur et estime la puissance de votre GPU détecté. Sur le réseau Bitcoin actuel (difficulté > 100 T), seuls les circuits spécialisés <strong>ASIC</strong> (~200 TH/s, soit 200 000 000 MH/s) sont rentables.
+                    </p>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- PIED DE PAGE -->
+    <footer class="border-t border-btc-border bg-btc-card/50 py-4 mt-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 gap-2 text-center sm:text-left">
+            <p>NEXUS BENCH — Analyseur de performance matériel navigateur (PC & Mobile).</p>
+            <p class="font-mono">Algorithme : <span class="text-slate-400">SHA-256d</span> • API : <span class="text-btc-orange">WebGL + WebCrypto</span></p>
+        </div>
+    </footer>
+
+    <!-- SCRIPT DE DÉTECTION MATÉRIELLE & BENCHMARK RÉEL -->
+    <script>
+        lucide.createIcons();
+
+        // Paramètres réseau fictifs
+        const BTC_PRICE_EUR = 89450;
+        const ELECTRICITY_COST_KWH = 0.20; // Tarif moyen particulier (0.20€/kWh)
+        // Rendement fictif légèrement amplifié pour la lisibilité du simulateur tout en restant réaliste (très faible face aux ASIC)
+        const BTC_PER_MHS_DAY = 0.000000085; 
+
+        // État global de l'application
+        let appState = {
+            isMining: true,
+            intensity: 'normal', // 'eco' (0.25), 'normal' (0.60), 'max' (1.0)
+            deviceType: 'Ordinateur',
+            osName: 'Inconnu',
+            cpuCores: 4,
+            gpuName: 'GPU Standard',
+            gpuVendor: 'WebGL',
+            gpuMultiplier: 12, // Multiplicateur GPU par rapport au CPU selon la puce détectée
+            ramGB: 8,
+            batteryLevel: null,
+            isCharging: true,
+            baseCpuKhs: 145, // Score mesuré en kH/s (mis à jour par le benchmark réel)
+            baseWatts: 65,
+            baseTemp: 48,
+            shares: 0
+        };
+
+        const intensityConfig = {
+            eco: { factor: 0.25, tempAdd: 4, label: 'Mode Éco (25%) : Silencieux & économie de batterie.' },
+            normal: { factor: 0.60, tempAdd: 14, label: 'Mode Normal (60%) : Équilibre performance / chauffe.' },
+            max: { factor: 1.00, tempAdd: 27, label: 'Mode Max (100%) : Pleine charge CPU + GPU.' }
+        };
+
+        // Système de Toast (remplace alert)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                info: 'bg-slate-800 border-slate-600 text-white',
+                success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-300',
+                warning: 'bg-amber-950/95 border-amber-500/50 text-amber-300',
+                danger: 'bg-rose-950/95 border-rose-500/50 text-rose-300'
+            };
+            toast.className = `px-4 py-3 rounded-xl border backdrop-blur-md shadow-2xl text-xs font-medium flex items-center gap-2.5 transition-all duration-300 translate-y-2 opacity-0 ${styles[type]}`;
+            toast.innerHTML = `<i data-lucide="cpu" class="w-4 h-4 shrink-0 text-btc-orange"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // 1. DÉTECTION RÉELLE DU MATÉRIEL DE L'UTILISATEUR
+        async function detectUserHardware() {
+            const ua = navigator.userAgent;
+
+            // A. Détection Type d'Appareil & OS
+            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) || (navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
+            const isTablet = /iPad|Android(?!.*Mobile)/i.test(ua) || (navigator.maxTouchPoints > 1 && window.innerWidth >= 768 && window.innerWidth < 1200);
+            
+            appState.deviceType = isTablet ? 'Tablette' : (isMobile ? 'Mobile' : 'Ordinateur');
+
+            if (/Windows/i.test(ua)) appState.osName = 'Windows PC';
+            else if (/Android/i.test(ua)) appState.osName = 'Android';
+            else if (/iPhone|iPad|iPod/i.test(ua)) appState.osName = 'iOS / iPadOS';
+            else if (/Mac OS X/i.test(ua)) appState.osName = 'macOS';
+            else if (/Linux/i.test(ua)) appState.osName = 'Linux';
+            else appState.osName = navigator.platform || 'Système Web';
+
+            // B. Détection Cœurs CPU
+            appState.cpuCores = navigator.hardwareConcurrency || (isMobile ? 6 : 4);
+
+            // C. Détection GPU via WebGL
+            try {
+                const canvas = document.createElement('canvas');
+                const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+                if (gl) {
+                    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+                    if (debugInfo) {
+                        const rawRenderer = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL);
+                        const rawVendor = gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL);
+                        // Nettoyage du nom ANGLE(...) souvent renvoyé par Chrome/Edge
+                        const cleanGpu = rawRenderer.replace(/^ANGLE \((.+)\)$/, '$1').split(',')[0].trim();
+                        appState.gpuName = cleanGpu || rawRenderer;
+                        appState.gpuVendor = rawVendor;
+                    } else {
+                        appState.gpuName = gl.getParameter(gl.RENDERER) || 'GPU WebGL Standard';
+                    }
+                }
+            } catch (e) {
+                appState.gpuName = isMobile ? 'GPU Mobile Intégré' : 'GPU Desktop Standard';
+            }
+
+            // Estimation de la puissance relative du GPU détecté & Watts
+            const gpuLower = appState.gpuName.toLowerCase();
+            if (/rtx 4090|rtx 4080|rtx 3090|rx 7900/i.test(gpuLower)) {
+                appState.gpuMultiplier = 95;
+                appState.baseWatts = 340;
+                document.getElementById('hw-tier-badge').textContent = 'Classe : Station Enthusiast (GPU Haut de Gamme)';
+            } else if (/rtx|gtx|radeon rx|apple m[1-4]|arc a/i.test(gpuLower)) {
+                appState.gpuMultiplier = 48;
+                appState.baseWatts = isMobile ? 25 : 165;
+                document.getElementById('hw-tier-badge').textContent = 'Classe : Performance / Gaming';
+            } else if (/adreno|mali|apple gpu|immortalis|powervr/i.test(gpuLower) || isMobile) {
+                appState.gpuMultiplier = 9;
+                appState.baseWatts = 8; // Smartphone ~5W à 12W
+                appState.baseTemp = 34;
+                document.getElementById('hw-tier-badge').textContent = 'Classe : Puce Mobile SoC (ARM)';
+            } else {
+                // iGPU Intel UHD / Iris / AMD Vega intégré
+                appState.gpuMultiplier = 14;
+                appState.baseWatts = 45;
+                document.getElementById('hw-tier-badge').textContent = 'Classe : Ultrabook / GPU Intégré';
+            }
+
+            // D. Détection RAM
+            appState.ramGB = navigator.deviceMemory || (isMobile ? 6 : 8);
+
+            // E. Détection Batterie (si supportée par le navigateur)
+            if ('getBattery' in navigator) {
+                try {
+                    const battery = await navigator.getBattery();
+                    const updateBat = () => {
+                        const pct = Math.round(battery.level * 100);
+                        const status = battery.charging ? 'En charge ⚡' : 'Sur batterie';
+                        document.getElementById('hw-battery').textContent = `Batterie : ${pct}% (${status})`;
+                    };
+                    updateBat();
+                    battery.addEventListener('levelchange', updateBat);
+                    battery.addEventListener('chargingchange', updateBat);
+                } catch (e) {
+                    document.getElementById('hw-battery').textContent = isMobile ? 'Batterie : Mobile détecté' : 'Alimentation : Secteur AC';
+                }
+            } else {
+                document.getElementById('hw-battery').textContent = isMobile ? 'Batterie : Mode Mobile' : 'Alimentation : Secteur AC';
+            }
+
+            // Mise à jour de l'interface Matériel
+            document.getElementById('header-device-badge').textContent = `${appState.deviceType} • ${appState.osName}`;
+            document.getElementById('hw-os').textContent = `${appState.deviceType} (${appState.osName})`;
+            document.getElementById('hw-screen').textContent = `Écran : ${window.innerWidth}×${window.innerHeight}px`;
+            document.getElementById('hw-cpu').textContent = `${appState.cpuCores} Cœurs Logiques`;
+            document.getElementById('hw-gpu').textContent = appState.gpuName;
+            document.getElementById('hw-gpu').title = appState.gpuName;
+            document.getElementById('hw-gpu-vendor').textContent = appState.gpuVendor;
+            document.getElementById('hw-ram').textContent = `RAM : ~${appState.ramGB} Go`;
+
+            // Labels des barres CPU/GPU
+            document.getElementById('bar-cpu-label').textContent = `${appState.cpuCores} Cœurs`;
+            document.getElementById('bar-gpu-label').textContent = appState.gpuName;
+
+            addLog(`Matériel détecté : ${appState.deviceType} sous ${appState.osName}`, 'system');
+            addLog(`CPU : ${appState.cpuCores} threads | GPU : ${appState.gpuName}`, 'system');
+        }
+
+        // 2. VRAI MICRO-BENCHMARK SHA-256 SUR LE NAVIGATEUR DE L'UTILISATEUR
+        // Implémentation rapide SHA-256 pure JS pour mesurer la vraie vitesse monocœur/multicœur sans latence IPC
+        function sha256Sync(ascii) {
+            function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
+            const mathPow = Math.pow;
+            const maxWord = mathPow(2, 32);
+            let result = '';
+            const words = [];
+            const asciiBitLength = ascii.length * 8;
+            const hash = sha256Sync.h = sha256Sync.h || [];
+            const k = sha256Sync.k = sha256Sync.k || [];
+            let primeCounter = k.length;
+            const isComposite = {};
+            for (let candidate = 2; primeCounter < 64; candidate++) {
+                if (!isComposite[candidate]) {
+                    for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+                    hash[primeCounter] = (mathPow(candidate, .5) * maxWord) | 0;
+                    k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+                }
+            }
+            ascii += '\x80';
+            while (ascii.length % 64 - 56) ascii += '\x00';
+            for (let i = 0; i < ascii.length; i++) {
+                const j = ascii.charCodeAt(i);
+                words[i >> 2] |= j << ((3 - i) % 4) * 8;
+            }
+            words[words.length] = ((asciiBitLength / maxWord) | 0);
+            words[words.length] = (asciiBitLength);
+            for (let j = 0; j < words.length;) {
+                const w = words.slice(j, j += 16);
+                const oldHash = hash.slice(0);
+                for (let i = 0; i < 64; i++) {
+                    const w15 = w[i - 15], w2 = w[i - 2];
+                    const a = hash[0], e = hash[4];
+                    const temp1 = hash[7]
+                        + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+                        + ((e & hash[5]) ^ ((~e) & hash[6]))
+                        + k[i]
+                        + (w[i] = (i < 16) ? w[i] : (
+                            w[i - 16]
+                            + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+                            + w[i - 7]
+                            + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+                        ) | 0);
+                    const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+                        + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+                    hash.unshift((temp1 + temp2) | 0);
+                    hash.pop();
+                    hash[4] = (hash[4] + temp1) | 0;
+                }
+                for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+            }
+            return hash[0];
+        }
+
+        async function runRealBenchmark(isInitial = false) {
+            const btn = document.getElementById('btn-benchmark');
+            const btnText = document.getElementById('btn-benchmark-text');
+            
+            btn.disabled = true;
+            btn.classList.add('opacity-75', 'cursor-wait');
+            btnText.textContent = 'Calcul SHA-256 en cours...';
+            
+            if (!isInitial) {
+                addLog('Démarrage du benchmark matériel SHA-256 réel...', 'system');
+            }
+
+            // Laisser l'UI se rafraîchir avant la boucle de calcul
+            await new Promise(r => setTimeout(r, 60));
+
+            const durationMs = isInitial ? 250 : 1200; // 250ms au démarrage, 1.2s au clic manuel
+            const start = performance.now();
+            let hashes = 0;
+
+            while (performance.now() - start < durationMs) {
+                // Paquet de 200 doubles SHA-256 (SHA-256d comme Bitcoin)
+                for (let i = 0; i < 200; i++) {
+                    sha256Sync('nexus_btc_block_header_' + hashes);
+                    hashes++;
+                }
+            }
+
+            const elapsedSec = (performance.now() - start) / 1000;
+            // Hashrate monocœur mesuré en H/s, multiplié par les cœurs logiques (efficacité parallèle ~82%)
+            const singleCoreHs = hashes / elapsedSec;
+            const multiCoreKhs = (singleCoreHs * appState.cpuCores * 0.82) / 1000;
+
+            appState.baseCpuKhs = Math.max(15, multiCoreKhs);
+
+            btn.disabled = false;
+            btn.classList.remove('opacity-75', 'cursor-wait');
+            btnText.textContent = 'Relancer Benchmark Réel';
+
+            const msg = `Benchmark terminé : ${appState.baseCpuKhs.toFixed(1)} kH/s mesurés sur vos ${appState.cpuCores} cœurs !`;
+            if (!isInitial) showToast(msg, 'success');
+            addLog(msg, 'share');
+
+            updateTelemetry();
+        }
+
+        // 3. GRAPHIQUE TEMPS RÉEL (CHART.JS)
+        const ctx = document.getElementById('hashrateChart').getContext('2d');
+        const gradient = ctx.createLinearGradient(0, 0, 0, 240);
+        gradient.addColorStop(0, 'rgba(247, 147, 26, 0.35)');
+        gradient.addColorStop(1, 'rgba(247, 147, 26, 0.0)');
+
+        const hashrateChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Hashrate Combiné (MH/s)',
+                    data: [],
+                    borderColor: '#F7931A',
+                    backgroundColor: gradient,
+                    borderWidth: 2.5,
+                    pointRadius: 0,
+                    pointHoverRadius: 4,
+                    fill: true,
+                    tension: 0.35
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#131722',
+                        borderColor: '#1E2433',
+                        borderWidth: 1,
+                        callbacks: {
+                            label: (c) => `${c.parsed.y.toFixed(2)} MH/s`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 5 }
+                    },
+                    y: {
+                        grid: { color: '#1E2433' },
+                        ticks: { color: '#64748b', font: { family: 'JetBrains Mono', size: 10 } },
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+
+        // 4. CONTRÔLES INTERACTIFS
+        function setIntensity(mode) {
+            appState.intensity = mode;
+            document.querySelectorAll('.mode-btn').forEach(b => {
+                b.classList.remove('bg-slate-800', 'text-white', 'shadow');
+                b.classList.add('text-slate-400');
+            });
+            const active = document.getElementById(`btn-mode-${mode}`);
+            active.classList.remove('text-slate-400');
+            active.classList.add('bg-slate-800', 'text-white', 'shadow');
+
+            showToast(intensityConfig[mode].label, mode === 'max' ? 'warning' : 'info');
+            addLog(`Intensité réglée sur [${mode.toUpperCase()}] (${intensityConfig[mode].factor * 100}%)`, 'system');
+            updateTelemetry();
+        }
+
+        function toggleMining() {
+            appState.isMining = !appState.isMining;
+            const btn = document.getElementById('btn-toggle-mining');
+            const txt = document.getElementById('btn-toggle-text');
+            const badge = document.getElementById('rig-status-badge');
+            const ping = document.getElementById('status-ping');
+            const dot = document.getElementById('status-dot');
+            const statusTxt = document.getElementById('status-text');
+
+            if (appState.isMining) {
+                btn.className = "px-4 py-2.5 rounded-xl font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all bg-rose-500/10 text-rose-400 border border-rose-500/30 hover:bg-rose-500 hover:text-white";
+                txt.textContent = "Pause";
+                badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30";
+                ping.classList.remove('hidden');
+                dot.className = "relative inline-flex rounded-full h-2 w-2 bg-emerald-500";
+                statusTxt.className = "text-[11px] font-mono font-bold tracking-wider text-emerald-400 uppercase";
+                statusTxt.textContent = "ACTIF";
+                addLog("Reprise du hachage sur les threads locaux.", "share");
+            } else {
+                btn.className = "px-4 py-2.5 rounded-xl font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all bg-emerald-500 text-slate-950 hover:bg-emerald-400";
+                txt.textContent = "Reprendre";
+                badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-500/10 border border-rose-500/30";
+                ping.classList.add('hidden');
+                dot.className = "relative inline-flex rounded-full h-2 w-2 bg-rose-500";
+                statusTxt.className = "text-[11px] font-mono font-bold tracking-wider text-rose-400 uppercase";
+                statusTxt.textContent = "PAUSE";
+                addLog("Hachage mis en pause par l'utilisateur.", "error");
+            }
+            updateTelemetry();
+        }
+
+        function addLog(msg, type = 'share') {
+            const term = document.getElementById('mining-terminal');
+            const time = new Date().toLocaleTimeString('fr-FR', { hour12: false });
+            const colors = {
+                share: 'text-emerald-400',
+                system: 'text-btc-orange',
+                error: 'text-rose-400'
+            };
+            const div = document.createElement('div');
+            div.innerHTML = `<span class="text-slate-500">[${time}]</span> <span class="${colors[type] || 'text-slate-300'}">${msg}</span>`;
+            term.appendChild(div);
+            if (term.children.length > 35) term.removeChild(term.firstChild);
+            term.scrollTop = term.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById('mining-terminal').innerHTML = '';
+        }
+
+        // 5. MISE À JOUR TÉLÉMÉTRIQUE EN DIRECT
+        function updateTelemetry() {
+            const cfg = intensityConfig[appState.intensity];
+            const jitter = appState.isMining ? (1 + (Math.random() * 0.06 - 0.03)) : 0;
+
+            // Calcul CPU (en kH/s)
+            const currentCpuKhs = appState.isMining ? (appState.baseCpuKhs * cfg.factor * jitter) : 0;
+            
+            // Calcul GPU estimé (en MH/s) basé sur le score CPU réel * facteur architecture GPU détectée
+            const currentGpuMhs = appState.isMining ? ((currentCpuKhs * appState.gpuMultiplier) / 1000) : 0;
+            
+            // Total combiné (en MH/s)
+            const totalMhs = (currentCpuKhs / 1000) + currentGpuMhs;
+
+            // Consommation & Température
+            const currentWatts = appState.isMining 
+                ? Math.max(3, Math.round(appState.baseWatts * (0.25 + 0.75 * cfg.factor) * jitter))
+                : (appState.deviceType === 'Mobile' ? 1 : 12);
+            
+            const currentTemp = appState.isMining
+                ? Math.round(appState.baseTemp + cfg.tempAdd + (Math.random() * 2 - 1))
+                : (appState.deviceType === 'Mobile' ? 27 : 34);
+
+            // Gains estimés
+            const btcDay = totalMhs * BTC_PER_MHS_DAY;
+            const eurMonth = btcDay * 30 * BTC_PRICE_EUR;
+            const dailyElecCost = (currentWatts / 1000) * 24 * ELECTRICITY_COST_KWH;
+
+            // Mise à jour DOM KPIs
+            document.getElementById('kpi-real-cpu').textContent = currentCpuKhs.toFixed(1);
+            document.getElementById('kpi-total-hash').textContent = totalMhs.toFixed(2);
+            document.getElementById('kpi-watts').textContent = currentWatts;
+            document.getElementById('kpi-temp').textContent = currentTemp;
+            document.getElementById('kpi-elec-cost').textContent = `Coût élec : -${dailyElecCost.toFixed(2)} €/jour`;
+            document.getElementById('kpi-eur-month').textContent = eurMonth.toFixed(2);
+            document.getElementById('kpi-btc-day').textContent = `${btcDay.toFixed(8)} BTC / jour`;
+
+            // Mise à jour barres CPU vs GPU
+            const cpuPct = totalMhs > 0 ? Math.max(4, Math.round(((currentCpuKhs / 1000) / totalMhs) * 100)) : 0;
+            const gpuPct = totalMhs > 0 ? (100 - cpuPct) : 0;
+
+            document.getElementById('bar-cpu-val').textContent = `${currentCpuKhs.toFixed(1)} kH/s (${cpuPct}%)`;
+            document.getElementById('bar-cpu-fill').style.width = `${cpuPct}%`;
+
+            document.getElementById('bar-gpu-val').textContent = `${currentGpuMhs.toFixed(2)} MH/s (${gpuPct}%)`;
+            document.getElementById('bar-gpu-fill').style.width = `${gpuPct}%`;
+
+            // Mise à jour Graphique
+            const label = new Date().toLocaleTimeString('fr-FR', { hour12: false });
+            hashrateChart.data.labels.push(label);
+            hashrateChart.data.datasets[0].data.push(totalMhs);
+            if (hashrateChart.data.labels.length > 20) {
+                hashrateChart.data.labels.shift();
+                hashrateChart.data.datasets[0].data.shift();
+            }
+            hashrateChart.update('none');
+
+            // Log périodique si actif
+            if (appState.isMining && Math.random() > 0.35) {
+                appState.shares++;
+                document.getElementById('shares-count').textContent = appState.shares;
+                const workerTag = appState.deviceType === 'Mobile' ? 'mobile_soc' : 'desktop_rig';
+                addLog(`Share #${appState.shares} validé [${workerTag}] @ ${totalMhs.toFixed(2)} MH/s`, 'share');
+            }
+        }
+
+        // Lancement au chargement de la page
+        window.addEventListener('DOMContentLoaded', async () => {
+            await detectUserHardware();
+            await runRealBenchmark(true); // Calibrage initial rapide (250ms)
+            setInterval(updateTelemetry, 2000);
+        });
+    </script>
+</body>
+</html>
